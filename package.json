@@ -13,6 +13,9 @@
     "apps/*"
   ],
   "scripts": {
+    "dev:api": "npm run start:dev -w @ticket-sales/api",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
