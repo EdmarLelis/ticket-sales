@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_PIPE } from '@nestjs/core';
+import { SchemaValidationPipe } from './common/schema-validation.pipe';
 import { validateEnvironment } from './config/validate-environment';
 import { DatabaseModule } from './database/database.module';
+import { EventsModule } from './events/events.module';
 import { HealthModule } from './health/health.module';
 
 @Module({
@@ -13,6 +16,8 @@ import { HealthModule } from './health/health.module';
     }),
     DatabaseModule,
     HealthModule,
+    EventsModule,
   ],
+  providers: [{ provide: APP_PIPE, useClass: SchemaValidationPipe }],
 })
 export class AppModule {}

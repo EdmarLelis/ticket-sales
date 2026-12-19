@@ -7,3 +7,15 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Event {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  venue     String
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([startsAt])
+  @@map("events")
+}

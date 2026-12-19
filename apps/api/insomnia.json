@@ -1,0 +1,183 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-12-19T20:00:00.000Z",
+  "__export_source": "insomnia.desktop.app:v13.5.0",
+  "resources": [
+    {
+      "_id": "wrk_ticket_sales",
+      "_type": "workspace",
+      "parentId": null,
+      "name": "Ticket Sales API",
+      "description": "",
+      "scope": "collection"
+    },
+    {
+      "_id": "env_base",
+      "_type": "environment",
+      "parentId": "wrk_ticket_sales",
+      "name": "Base Environment",
+      "data": {},
+      "metaSortKey": 0
+    },
+    {
+      "_id": "env_test",
+      "_type": "environment",
+      "parentId": "env_base",
+      "name": "Test (local)",
+      "data": {
+        "base_url": "http://localhost:3000/api",
+        "admin_key": "",
+        "event_id": ""
+      },
+      "color": "#2e8b57",
+      "isPrivate": false,
+      "metaSortKey": 1
+    },
+    {
+      "_id": "env_production",
+      "_type": "environment",
+      "parentId": "env_base",
+      "name": "Production",
+      "data": {
+        "base_url": "https://ticket-sales.example.com/api",
+        "admin_key": "",
+        "event_id": ""
+      },
+      "color": "#c0392b",
+      "isPrivate": false,
+      "metaSortKey": 2
+    },
+    {
+      "_id": "fld_health",
+      "_type": "request_group",
+      "parentId": "wrk_ticket_sales",
+      "name": "Health",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_health_check",
+      "_type": "request",
+      "parentId": "fld_health",
+      "name": "Check health",
+      "method": "GET",
+      "url": "{{ _.base_url }}/health",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 200 with the database up', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().database).to.eql('up');\n});",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "fld_events",
+      "_type": "request_group",
+      "parentId": "wrk_ticket_sales",
+      "name": "Events",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_events_create",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Create event",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Rock in Lagoa\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
+      },
+      "headers": [
+        { "name": "Content-Type", "value": "application/json" },
+        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+      ],
+      "afterResponseScript": "insomnia.test('responds 201 with the created event', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().id).to.be.a('string');\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('event_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_events_create_without_key",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Create event without admin key",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Rock in Lagoa\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
+      },
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "afterResponseScript": "insomnia.test('responds 401', () => {\n  insomnia.expect(insomnia.response.code).to.eql(401);\n});",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_events_create_invalid",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Create event with invalid data",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Ab\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2020-01-01T21:00:00-03:00\"\n}"
+      },
+      "headers": [
+        { "name": "Content-Type", "value": "application/json" },
+        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+      ],
+      "afterResponseScript": "insomnia.test('responds 400 pointing name and startsAt', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('name');\n  insomnia.expect(paths).to.include('startsAt');\n});",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_events_list",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "List events",
+      "method": "GET",
+      "url": "{{ _.base_url }}/events",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 200 with a list', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json()).to.be.an('array');\n});",
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_events_get",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Get event",
+      "method": "GET",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 200 with the event', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().id).to.eql(insomnia.environment.get('event_id'));\n});",
+      "metaSortKey": 5
+    },
+    {
+      "_id": "req_events_get_not_found",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Get event that does not exist",
+      "method": "GET",
+      "url": "{{ _.base_url }}/events/0193f5a0-0000-7000-8000-000000000000",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 404', () => {\n  insomnia.expect(insomnia.response.code).to.eql(404);\n});",
+      "metaSortKey": 6
+    },
+    {
+      "_id": "req_events_update",
+      "_type": "request",
+      "parentId": "fld_events",
+      "name": "Update event",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"venue\": \"Arena Lagoa\"\n}"
+      },
+      "headers": [
+        { "name": "Content-Type", "value": "application/json" },
+        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+      ],
+      "afterResponseScript": "insomnia.test('responds 200 with the new venue', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().venue).to.eql('Arena Lagoa');\n});",
+      "metaSortKey": 7
+    }
+  ]
+}
