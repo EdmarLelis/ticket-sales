@@ -12,6 +12,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  DATABASE_URL: postgresql://ticket_sales:ticket_sales@localhost:5432/ticket_sales_test
+  TEST_DATABASE_URL: postgresql://ticket_sales:ticket_sales@localhost:5432/ticket_sales_test
+
 jobs:
   quality:
     name: Format, lint, typecheck and build
@@ -31,6 +35,20 @@ jobs:
   test:
     name: End-to-end tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ticket_sales
+          POSTGRES_PASSWORD: ticket_sales
+          POSTGRES_DB: ticket_sales_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ticket_sales -d ticket_sales_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

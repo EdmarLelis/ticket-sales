@@ -1,0 +1,7 @@
+const DEFAULT_TEST_DATABASE_URL =
+  'postgresql://ticket_sales:ticket_sales@localhost:5434/ticket_sales_test';
+
+export const testEnvironment = {
+  NODE_ENV: 'test',
+  DATABASE_URL: process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL,
+};

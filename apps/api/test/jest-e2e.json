@@ -4,5 +4,10 @@
   "testRegex": "test/.*\\.e2e-spec\\.ts$",
   "transform": {
     "^.+\\.ts$": "@swc/jest"
-  }
+  },
+  "moduleNameMapper": {
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "globalSetup": "<rootDir>/test/prepare-test-database.ts",
+  "setupFiles": ["<rootDir>/test/load-test-environment.ts"]
 }
