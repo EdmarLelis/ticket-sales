@@ -8,5 +8,6 @@ import { BatchesService } from './batches.service';
   imports: [EventsModule],
   controllers: [BatchesController],
   providers: [BatchesService, BatchesRepository],
+  exports: [BatchesService],
 })
 export class BatchesModule {}

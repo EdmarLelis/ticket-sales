@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { ValidationError } from '../common/validation-error.schema';
 import { EventsService } from '../events/events.service';
-import type { Batch } from '../generated/prisma/client';
+import type { Batch, Prisma } from '../generated/prisma/client';
 import {
   SALES_WINDOW_MESSAGE,
   type BatchResponse,
@@ -16,6 +16,10 @@ import {
 import { BatchesRepository } from './batches.repository';
 
 const DUPLICATE_NAME_MESSAGE = 'The event already has a batch with this name';
+
+interface TicketReservation {
+  unitPriceInCents: number;
+}
 
 interface SalesWindow {
   salesStartAt: Date;
@@ -95,6 +99,36 @@ export class BatchesService {
     }
 
     return toBatchResponse(batch);
+  }
+
+  async reserveTickets(
+    transaction: Prisma.TransactionClient,
+    batchId: string,
+    quantity: number,
+  ): Promise<TicketReservation> {
+    const unitPriceInCents = await this.batchesRepository.decrementAvailableIfOnSale(
+      transaction,
+      batchId,
+      quantity,
+    );
+
+    if (unitPriceInCents !== null) {
+      return { unitPriceInCents };
+    }
+
+    const batch = await this.batchesRepository.findById(batchId, transaction);
+
+    if (!batch) {
+      throw new NotFoundException('Batch not found');
+    }
+
+    const now = new Date();
+
+    if (now < batch.salesStartAt || now >= batch.salesEndAt) {
+      throw new ConflictException('Batch is not on sale');
+    }
+
+    throw new ConflictException('Not enough tickets available');
   }
 
   private async assertSalesEndBeforeEvent(eventId: string, salesWindow: SalesWindow) {

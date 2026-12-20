@@ -37,8 +37,25 @@ export class BatchesRepository {
     });
   }
 
-  findById(id: string): Promise<Batch | null> {
-    return this.prisma.batch.findUnique({ where: { id } });
+  findById(id: string, client: Prisma.TransactionClient = this.prisma): Promise<Batch | null> {
+    return client.batch.findUnique({ where: { id } });
+  }
+
+  async decrementAvailableIfOnSale(
+    transaction: Prisma.TransactionClient,
+    id: string,
+    quantity: number,
+  ): Promise<number | null> {
+    const reservedBatches = await transaction.$queryRaw<{ price_in_cents: number }[]>`
+      UPDATE batches
+      SET available = available - ${quantity}, updated_at = now()
+      WHERE id = ${id}::uuid
+        AND available >= ${quantity}
+        AND sales_start_at <= now()
+        AND sales_end_at > now()
+      RETURNING price_in_cents`;
+
+    return reservedBatches[0]?.price_in_cents ?? null;
   }
 
   async updateUnlessNameTaken(id: string, input: UpdateBatchInput): Promise<Batch | null> {

@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module';
 import { BatchesModule } from './batches/batches.module';
 import { EventsModule } from './events/events.module';
 import { HealthModule } from './health/health.module';
+import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { HealthModule } from './health/health.module';
     HealthModule,
     EventsModule,
     BatchesModule,
+    OrdersModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: SchemaValidationPipe }],
 })
