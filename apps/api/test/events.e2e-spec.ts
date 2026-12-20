@@ -4,14 +4,12 @@ import type { App } from 'supertest/types';
 import { ADMIN_KEY_HEADER } from '../src/common/admin-key.guard';
 import { PrismaService } from '../src/database/prisma.service';
 import { createTestApplication } from './create-test-application';
+import { daysFromNow } from './dates';
+import { resetDatabase } from './reset-database';
 import { testEnvironment } from './test-environment';
 
 const ADMIN_KEY = testEnvironment.ADMIN_API_KEY;
 const MISSING_EVENT_ID = '01936b2e-0000-7000-8000-000000000000';
-
-function daysFromNow(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
 
 const validEvent = {
   name: 'Rock in Recife',
@@ -33,7 +31,7 @@ describe('Events (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.event.deleteMany();
+    await resetDatabase(prisma);
   });
 
   function createEvent(body: object = validEvent) {

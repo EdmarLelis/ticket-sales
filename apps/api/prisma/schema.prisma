@@ -15,7 +15,25 @@ model Event {
   startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  batches   Batch[]
 
   @@index([startsAt])
   @@map("events")
+}
+
+model Batch {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  eventId      String   @map("event_id") @db.Uuid
+  name         String
+  priceInCents Int      @map("price_in_cents")
+  quantity     Int
+  available    Int
+  salesStartAt DateTime @map("sales_start_at") @db.Timestamptz(3)
+  salesEndAt   DateTime @map("sales_end_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  event        Event    @relation(fields: [eventId], references: [id])
+
+  @@unique([eventId, name])
+  @@map("batches")
 }

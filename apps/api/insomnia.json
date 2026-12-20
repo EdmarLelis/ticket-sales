@@ -28,7 +28,8 @@
       "data": {
         "base_url": "http://localhost:3000/api",
         "admin_key": "",
-        "event_id": ""
+        "event_id": "",
+        "batch_id": ""
       },
       "color": "#2e8b57",
       "isPrivate": false,
@@ -42,7 +43,8 @@
       "data": {
         "base_url": "https://ticket-sales.example.com/api",
         "admin_key": "",
-        "event_id": ""
+        "event_id": "",
+        "batch_id": ""
       },
       "color": "#c0392b",
       "isPrivate": false,
@@ -86,11 +88,18 @@
         "text": "{\n  \"name\": \"Rock in Lagoa\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
       },
       "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
       ],
       "afterResponseScript": "insomnia.test('responds 201 with the created event', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().id).to.be.a('string');\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('event_id', insomnia.response.json().id);\n}",
-      "metaSortKey": 1
+      "metaSortKey": 1,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}"
     },
     {
       "_id": "req_events_create_without_key",
@@ -103,7 +112,12 @@
         "mimeType": "application/json",
         "text": "{\n  \"name\": \"Rock in Lagoa\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
       },
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "afterResponseScript": "insomnia.test('responds 401', () => {\n  insomnia.expect(insomnia.response.code).to.eql(401);\n});",
       "metaSortKey": 2
     },
@@ -119,11 +133,18 @@
         "text": "{\n  \"name\": \"Ab\",\n  \"venue\": \"Estadio Municipal\",\n  \"startsAt\": \"2020-01-01T21:00:00-03:00\"\n}"
       },
       "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
       ],
       "afterResponseScript": "insomnia.test('responds 400 pointing name and startsAt', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('name');\n  insomnia.expect(paths).to.include('startsAt');\n});",
-      "metaSortKey": 3
+      "metaSortKey": 3,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}"
     },
     {
       "_id": "req_events_list",
@@ -147,7 +168,8 @@
       "body": {},
       "headers": [],
       "afterResponseScript": "insomnia.test('responds 200 with the event', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().id).to.eql(insomnia.environment.get('event_id'));\n});",
-      "metaSortKey": 5
+      "metaSortKey": 5,
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
     },
     {
       "_id": "req_events_get_not_found",
@@ -173,11 +195,184 @@
         "text": "{\n  \"venue\": \"Arena Lagoa\"\n}"
       },
       "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "X-Admin-Key", "value": "{{ _.admin_key }}" }
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
       ],
       "afterResponseScript": "insomnia.test('responds 200 with the new venue', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().venue).to.eql('Arena Lagoa');\n});",
-      "metaSortKey": 7
+      "metaSortKey": 7,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "fld_batches",
+      "_type": "request_group",
+      "parentId": "wrk_ticket_sales",
+      "name": "Batches",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_batches_create_batch",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Create batch",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"First batch\",\n  \"priceInCents\": 15000,\n  \"quantity\": 100,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 201 with every ticket available', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().available).to.eql(100);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('batch_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 1,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "req_batches_create_batch_without_admin_key",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Create batch without admin key",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"First batch\",\n  \"priceInCents\": 15000,\n  \"quantity\": 100,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 401', () => {\n  insomnia.expect(insomnia.response.code).to.eql(401);\n});",
+      "metaSortKey": 2,
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "req_batches_create_batch_with_invalid_data",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Create batch with invalid data",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Broken batch\",\n  \"priceInCents\": -1,\n  \"quantity\": 0,\n  \"salesStartAt\": \"2027-11-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-10-01T00:00:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 400 pointing priceInCents, quantity and salesEndAt', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('priceInCents');\n  insomnia.expect(paths).to.include('quantity');\n  insomnia.expect(paths).to.include('salesEndAt');\n});",
+      "metaSortKey": 3,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "req_batches_create_batch_with_a_name_already_used",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Create batch with a name already used",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"First batch\",\n  \"priceInCents\": 15000,\n  \"quantity\": 100,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 409', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n});",
+      "metaSortKey": 4,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "req_batches_list_event_batches",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "List event batches",
+      "method": "GET",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 200 with a list', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json()).to.be.an('array');\n});",
+      "metaSortKey": 5,
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
+    },
+    {
+      "_id": "req_batches_update_batch",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Update batch",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"priceInCents\": 18000\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 200 with the new price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().priceInCents).to.eql(18000);\n});",
+      "metaSortKey": 6,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}"
+    },
+    {
+      "_id": "req_batches_update_batch_that_does_not_exist",
+      "_type": "request",
+      "parentId": "fld_batches",
+      "name": "Update batch that does not exist",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/batches/0193f5a0-0000-7000-8000-000000000000",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"priceInCents\": 18000\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "afterResponseScript": "insomnia.test('responds 404', () => {\n  insomnia.expect(insomnia.response.code).to.eql(404);\n});",
+      "metaSortKey": 7,
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}"
     }
   ]
 }
