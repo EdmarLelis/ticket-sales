@@ -30,7 +30,9 @@
         "admin_key": "",
         "event_id": "",
         "batch_id": "",
-        "last_ticket_batch_id": ""
+        "last_ticket_batch_id": "",
+        "idempotency_key": "",
+        "order_id": ""
       },
       "color": "#2e8b57",
       "isPrivate": false,
@@ -46,7 +48,9 @@
         "admin_key": "",
         "event_id": "",
         "batch_id": "",
-        "last_ticket_batch_id": ""
+        "last_ticket_batch_id": "",
+        "idempotency_key": "",
+        "order_id": ""
       },
       "color": "#c0392b",
       "isPrivate": false,
@@ -398,11 +402,15 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
-      "afterResponseScript": "insomnia.test('responds 201 with 2 tickets and the total from the batch price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.tickets.length).to.eql(2);\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});",
+      "afterResponseScript": "insomnia.test('responds 201 with 2 tickets and the total from the batch price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.tickets.length).to.eql(2);\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('order_id', insomnia.response.json().id);\n}",
       "metaSortKey": 1,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}"
+      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_fake_total",
@@ -419,11 +427,15 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
       "afterResponseScript": "insomnia.test('responds 201 ignoring the total sent', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});",
-      "metaSortKey": 2,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}"
+      "metaSortKey": 4,
+      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_invalid",
@@ -440,11 +452,15 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
       "afterResponseScript": "insomnia.test('responds 400 pointing quantity', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('quantity');\n});",
-      "metaSortKey": 3,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}"
+      "metaSortKey": 5,
+      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_missing_batch",
@@ -461,10 +477,15 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
       "afterResponseScript": "insomnia.test('responds 404', () => {\n  insomnia.expect(insomnia.response.code).to.eql(404);\n});",
-      "metaSortKey": 4
+      "metaSortKey": 6,
+      "preRequestScript": "insomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_create_last_ticket_batch",
@@ -488,7 +509,7 @@
         }
       ],
       "afterResponseScript": "insomnia.test('responds 201 with 1 ticket available', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().available).to.eql(1);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('last_ticket_batch_id', insomnia.response.json().id);\n}",
-      "metaSortKey": 5,
+      "metaSortKey": 7,
       "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
     },
     {
@@ -506,11 +527,15 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
       "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});",
-      "metaSortKey": 6,
-      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}"
+      "metaSortKey": 8,
+      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_sold_out",
@@ -527,11 +552,61 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
         }
       ],
       "afterResponseScript": "insomnia.test('responds 409 with not enough tickets', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n  insomnia.expect(insomnia.response.json().message).to.eql('Not enough tickets available');\n});",
-      "metaSortKey": 7,
-      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}"
+      "metaSortKey": 9,
+      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+    },
+    {
+      "_id": "req_orders_purchase_same_key",
+      "_type": "request",
+      "parentId": "fld_orders",
+      "name": "Purchase again with the same key",
+      "method": "POST",
+      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\nif (!insomnia.environment.get('order_id')) {\n  throw new Error('Run \"Purchase tickets\" first to fill order_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 201 with the same order', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().id).to.eql(insomnia.environment.get('order_id'));\n});",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_orders_purchase_without_key",
+      "_type": "request",
+      "parentId": "fld_orders",
+      "name": "Purchase without Idempotency-Key",
+      "method": "POST",
+      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 400 pointing Idempotency-Key', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('Idempotency-Key');\n});",
+      "metaSortKey": 3
     }
   ]
 }

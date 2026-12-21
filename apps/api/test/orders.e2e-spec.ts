@@ -1,13 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { PrismaService } from '../src/database/prisma.service';
+import { IDEMPOTENCY_KEY_HEADER } from '../src/orders/idempotency-key.decorator';
 import { createTestApplication } from './create-test-application';
 import { daysFromNow } from './dates';
 import { resetDatabase } from './reset-database';
 
 const MISSING_ID = '01936b2e-0000-7000-8000-000000000000';
 const CONCURRENT_PURCHASES = 50;
+const CONCURRENT_RETRIES = 10;
 
 function validOrder(overrides: object = {}) {
   return {
@@ -55,8 +58,15 @@ describe('Orders (e2e)', () => {
     });
   }
 
-  function purchase(batchId: string, body: object = validOrder()) {
-    return request(app.getHttpServer()).post(`/api/batches/${batchId}/orders`).send(body);
+  function purchase(
+    batchId: string,
+    body: object = validOrder(),
+    idempotencyKey: string = randomUUID(),
+  ) {
+    return request(app.getHttpServer())
+      .post(`/api/batches/${batchId}/orders`)
+      .set(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
+      .send(body);
   }
 
   async function availableTickets(batchId: string): Promise<number | undefined> {
@@ -196,6 +206,94 @@ describe('Orders (e2e)', () => {
 
     it('answers 404 when the batch does not exist', async () => {
       await purchase(MISSING_ID).expect(404);
+    });
+  });
+
+  describe('POST /api/batches/:batchId/orders with Idempotency-Key', () => {
+    it('returns the same order and takes the tickets once when the key is sent twice', async () => {
+      const batch = await createBatch();
+      const idempotencyKey = randomUUID();
+
+      const first = await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
+      const second = await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
+
+      expect(second.body).toEqual(first.body);
+      await expect(availableTickets(batch.id)).resolves.toBe(98);
+      await expect(prisma.order.count()).resolves.toBe(1);
+      await expect(prisma.ticket.count()).resolves.toBe(2);
+    });
+
+    it.each([
+      ['plenty of tickets', 100, 98],
+      ['only the tickets of that order', 2, 0],
+    ])(
+      'creates one order when 10 requests with the same key arrive at the same time on a batch with %s',
+      async (_case, available, availableAfter) => {
+        const batch = await createBatch({ quantity: available, available });
+        const idempotencyKey = randomUUID();
+
+        const responses = await Promise.all(
+          Array.from({ length: CONCURRENT_RETRIES }, () =>
+            purchase(batch.id, validOrder(), idempotencyKey),
+          ),
+        );
+
+        expect(responses.map((response) => response.status)).toEqual(
+          Array(CONCURRENT_RETRIES).fill(201),
+        );
+        expect(new Set(responses.map((response) => response.body.id)).size).toBe(1);
+        await expect(availableTickets(batch.id)).resolves.toBe(availableAfter);
+        await expect(prisma.order.count()).resolves.toBe(1);
+        await expect(prisma.ticket.count()).resolves.toBe(2);
+      },
+    );
+
+    it('creates a new order for each different key', async () => {
+      const batch = await createBatch();
+
+      const first = await purchase(batch.id).expect(201);
+      const second = await purchase(batch.id).expect(201);
+
+      expect(second.body.id).not.toBe(first.body.id);
+      await expect(availableTickets(batch.id)).resolves.toBe(96);
+    });
+
+    it('answers 422 and changes nothing when the key is reused with another quantity', async () => {
+      const batch = await createBatch();
+      const idempotencyKey = randomUUID();
+      await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
+
+      const response = await purchase(batch.id, validOrder({ quantity: 3 }), idempotencyKey).expect(
+        422,
+      );
+
+      expect(response.body.message).toBe(
+        'Idempotency-Key was already used with a different request',
+      );
+      await expect(availableTickets(batch.id)).resolves.toBe(98);
+      await expect(prisma.order.count()).resolves.toBe(1);
+    });
+
+    it('answers 400 pointing to Idempotency-Key and changes nothing when the key is missing', async () => {
+      const batch = await createBatch();
+
+      const response = await request(app.getHttpServer())
+        .post(`/api/batches/${batch.id}/orders`)
+        .send(validOrder())
+        .expect(400);
+
+      expect(response.body.issues).toEqual([
+        { path: 'Idempotency-Key', message: expect.any(String) },
+      ]);
+      await expectNothingSold(batch.id, 100);
+    });
+
+    it('answers 400 when the key is not a UUID', async () => {
+      const batch = await createBatch();
+
+      await purchase(batch.id, validOrder(), 'not-a-uuid').expect(400);
+
+      await expectNothingSold(batch.id, 100);
     });
   });
 });

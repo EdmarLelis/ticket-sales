@@ -1,16 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { isUniqueConstraintViolation } from '../database/prisma-errors';
 import { PrismaService } from '../database/prisma.service';
-import { Prisma, type Batch } from '../generated/prisma/client';
+import type { Batch, Prisma } from '../generated/prisma/client';
 import type { CreateBatchInput, UpdateBatchInput } from './batch.schema';
-
-const UNIQUE_CONSTRAINT_VIOLATION = 'P2002';
-
-function isUniqueConstraintViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === UNIQUE_CONSTRAINT_VIOLATION
-  );
-}
 
 @Injectable()
 export class BatchesRepository {

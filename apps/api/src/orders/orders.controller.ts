@@ -1,4 +1,5 @@
 import { Body, Controller, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { IdempotencyKey } from './idempotency-key.decorator';
 import { createOrderInputSchema, type CreateOrderInput, type OrderResponse } from './order.schema';
 import { OrdersService } from './orders.service';
 
@@ -9,8 +10,9 @@ export class OrdersController {
   @Post()
   purchase(
     @Param('batchId', ParseUUIDPipe) batchId: string,
+    @IdempotencyKey() idempotencyKey: string,
     @Body({ schema: createOrderInputSchema }) input: CreateOrderInput,
   ): Promise<OrderResponse> {
-    return this.ordersService.purchase(batchId, input);
+    return this.ordersService.purchase(batchId, idempotencyKey, input);
   }
 }

@@ -42,6 +42,7 @@ model Batch {
 model Order {
   id               String   @id @default(uuid(7)) @db.Uuid
   batchId          String   @map("batch_id") @db.Uuid
+  idempotencyKey   String   @unique @map("idempotency_key") @db.Uuid
   buyerName        String   @map("buyer_name")
   buyerEmail       String   @map("buyer_email")
   quantity         Int
