@@ -11,6 +11,8 @@ import { resetDatabase } from './reset-database';
 const MISSING_ID = '01936b2e-0000-7000-8000-000000000000';
 const CONCURRENT_PURCHASES = 50;
 const CONCURRENT_RETRIES = 10;
+const CONCURRENT_BUYER_PURCHASES = 10;
+const BUYER_LIMIT = 4;
 
 function validOrder(overrides: object = {}) {
   return {
@@ -39,14 +41,17 @@ describe('Orders (e2e)', () => {
     await resetDatabase(prisma);
   });
 
-  async function createBatch(overrides: object = {}) {
+  async function createEventId(): Promise<string> {
     const event = await prisma.event.create({
       data: { name: 'Rock in Recife', venue: 'Classic Hall', startsAt: new Date(daysFromNow(30)) },
     });
+    return event.id;
+  }
 
+  async function createBatch(overrides: object = {}, eventId?: string) {
     return prisma.batch.create({
       data: {
-        eventId: event.id,
+        eventId: eventId ?? (await createEventId()),
         name: 'First batch',
         priceInCents: 15000,
         quantity: 100,
@@ -294,6 +299,98 @@ describe('Orders (e2e)', () => {
       await purchase(batch.id, validOrder(), 'not-a-uuid').expect(400);
 
       await expectNothingSold(batch.id, 100);
+    });
+  });
+
+  describe('POST /api/batches/:batchId/orders buyer limit per event', () => {
+    function purchaseAs(batchId: string, buyerEmail: string, quantity: number) {
+      return purchase(batchId, validOrder({ buyerEmail, quantity }));
+    }
+
+    async function purchasedBy(eventId: string, buyerEmail: string): Promise<number | undefined> {
+      const count = await prisma.buyerTicketCount.findUnique({
+        where: { eventId_buyerEmail: { eventId, buyerEmail } },
+      });
+      return count?.purchased;
+    }
+
+    it('confirms separate orders of the same email up to 4 tickets in the event', async () => {
+      const batch = await createBatch();
+
+      await purchaseAs(batch.id, 'maria@example.com', 2).expect(201);
+      await purchaseAs(batch.id, 'maria@example.com', 1).expect(201);
+      await purchaseAs(batch.id, 'maria@example.com', 1).expect(201);
+
+      await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(BUYER_LIMIT);
+      await expect(availableTickets(batch.id)).resolves.toBe(96);
+    });
+
+    it('answers 409 and changes nothing when the email would pass 4 tickets in the event', async () => {
+      const batch = await createBatch();
+      await purchaseAs(batch.id, 'maria@example.com', 3).expect(201);
+
+      const response = await purchaseAs(batch.id, 'maria@example.com', 2).expect(409);
+
+      expect(response.body.message).toBe('Ticket limit per buyer reached for this event');
+      await expect(availableTickets(batch.id)).resolves.toBe(97);
+      await expect(prisma.order.count()).resolves.toBe(1);
+      await expect(prisma.ticket.count()).resolves.toBe(3);
+      await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(3);
+    });
+
+    it('refuses a purchase in another batch of the same event once the email reached the limit', async () => {
+      const firstBatch = await createBatch();
+      const secondBatch = await createBatch({ name: 'Second batch' }, firstBatch.eventId);
+      await purchaseAs(firstBatch.id, 'maria@example.com', 4).expect(201);
+
+      await purchaseAs(secondBatch.id, 'maria@example.com', 1).expect(409);
+
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(100);
+    });
+
+    it('counts emails that differ only in letter case as the same buyer', async () => {
+      const batch = await createBatch();
+      await purchaseAs(batch.id, 'Maria@Example.com', 3).expect(201);
+
+      await purchaseAs(batch.id, 'maria@example.com', 2).expect(409);
+
+      await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(3);
+    });
+
+    it('keeps a separate limit for the same email in another event', async () => {
+      const firstEventBatch = await createBatch();
+      const secondEventBatch = await createBatch();
+      await purchaseAs(firstEventBatch.id, 'maria@example.com', 4).expect(201);
+
+      await purchaseAs(secondEventBatch.id, 'maria@example.com', 4).expect(201);
+    });
+
+    it('keeps a separate limit for each email in the same event', async () => {
+      const batch = await createBatch();
+      await purchaseAs(batch.id, 'maria@example.com', 4).expect(201);
+
+      await purchaseAs(batch.id, 'joao@example.com', 4).expect(201);
+
+      await expect(availableTickets(batch.id)).resolves.toBe(92);
+    });
+
+    it('confirms only 4 tickets when 10 purchases of 1 from the same email arrive at the same time', async () => {
+      const batch = await createBatch();
+
+      const responses = await Promise.all(
+        Array.from({ length: CONCURRENT_BUYER_PURCHASES }, () =>
+          purchaseAs(batch.id, 'maria@example.com', 1),
+        ),
+      );
+
+      const statuses = responses.map((response) => response.status);
+      expect(statuses.filter((status) => status === 201)).toHaveLength(BUYER_LIMIT);
+      expect(statuses.filter((status) => status === 409)).toHaveLength(
+        CONCURRENT_BUYER_PURCHASES - BUYER_LIMIT,
+      );
+      await expect(availableTickets(batch.id)).resolves.toBe(100 - BUYER_LIMIT);
+      await expect(prisma.ticket.count()).resolves.toBe(BUYER_LIMIT);
+      await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(BUYER_LIMIT);
     });
   });
 });

@@ -26,6 +26,24 @@ export class OrdersRepository {
     });
   }
 
+  async addToBuyerCountWithinLimit(
+    transaction: Prisma.TransactionClient,
+    eventId: string,
+    buyerEmail: string,
+    quantity: number,
+    limit: number,
+  ): Promise<boolean> {
+    const updatedCounts = await transaction.$queryRaw<{ purchased: number }[]>`
+      INSERT INTO buyer_ticket_counts (event_id, buyer_email, purchased)
+      VALUES (${eventId}::uuid, ${buyerEmail}, ${quantity})
+      ON CONFLICT (event_id, buyer_email)
+      DO UPDATE SET purchased = buyer_ticket_counts.purchased + EXCLUDED.purchased
+      WHERE buyer_ticket_counts.purchased + EXCLUDED.purchased <= ${limit}
+      RETURNING purchased`;
+
+    return updatedCounts.length > 0;
+  }
+
   findByIdempotencyKey(idempotencyKey: string): Promise<OrderWithTickets | null> {
     return this.prisma.order.findUnique({
       where: { idempotencyKey },

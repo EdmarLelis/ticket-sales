@@ -19,6 +19,7 @@ const DUPLICATE_NAME_MESSAGE = 'The event already has a batch with this name';
 
 interface TicketReservation {
   unitPriceInCents: number;
+  eventId: string;
 }
 
 interface SalesWindow {
@@ -106,14 +107,14 @@ export class BatchesService {
     batchId: string,
     quantity: number,
   ): Promise<TicketReservation> {
-    const unitPriceInCents = await this.batchesRepository.decrementAvailableIfOnSale(
+    const reservedBatch = await this.batchesRepository.decrementAvailableIfOnSale(
       transaction,
       batchId,
       quantity,
     );
 
-    if (unitPriceInCents !== null) {
-      return { unitPriceInCents };
+    if (reservedBatch) {
+      return { unitPriceInCents: reservedBatch.priceInCents, eventId: reservedBatch.eventId };
     }
 
     const batch = await this.batchesRepository.findById(batchId, transaction);

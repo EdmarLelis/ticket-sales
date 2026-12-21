@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-export const MAX_TICKETS_PER_ORDER = 4;
+export const MAX_TICKETS_PER_BUYER = 4;
 
 export const createOrderInputSchema = z.object({
   buyerName: z.string().trim().min(2).max(120),
   buyerEmail: z.email().max(254).toLowerCase(),
-  quantity: z.int().min(1).max(MAX_TICKETS_PER_ORDER),
+  quantity: z.int().min(1).max(MAX_TICKETS_PER_BUYER),
 });
 
 export const orderSchema = z.object({

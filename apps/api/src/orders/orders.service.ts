@@ -2,7 +2,7 @@ import { ConflictException, Injectable, UnprocessableEntityException } from '@ne
 import { BatchesService } from '../batches/batches.service';
 import { isUniqueConstraintViolation } from '../database/prisma-errors';
 import { PrismaService } from '../database/prisma.service';
-import type { CreateOrderInput, OrderResponse } from './order.schema';
+import { MAX_TICKETS_PER_BUYER, type CreateOrderInput, type OrderResponse } from './order.schema';
 import { OrdersRepository, type OrderWithTickets } from './orders.repository';
 
 function toOrderResponse(order: OrderWithTickets): OrderResponse {
@@ -92,11 +92,23 @@ export class OrdersService {
     input: CreateOrderInput,
   ): Promise<OrderWithTickets> {
     return this.prisma.$transaction(async (transaction) => {
-      const { unitPriceInCents } = await this.batchesService.reserveTickets(
+      const { unitPriceInCents, eventId } = await this.batchesService.reserveTickets(
         transaction,
         batchId,
         input.quantity,
       );
+
+      const withinBuyerLimit = await this.ordersRepository.addToBuyerCountWithinLimit(
+        transaction,
+        eventId,
+        input.buyerEmail,
+        input.quantity,
+        MAX_TICKETS_PER_BUYER,
+      );
+
+      if (!withinBuyerLimit) {
+        throw new ConflictException('Ticket limit per buyer reached for this event');
+      }
 
       return this.ordersRepository.createWithTickets(transaction, {
         batchId,
