@@ -126,6 +126,14 @@ export class BatchesService {
     throw new ConflictException('Not enough tickets available');
   }
 
+  returnTickets(
+    transaction: Prisma.TransactionClient,
+    batchId: string,
+    quantity: number,
+  ): Promise<void> {
+    return this.batchesRepository.incrementAvailable(transaction, batchId, quantity);
+  }
+
   private async assertSalesEndBeforeEvent(eventId: string, salesWindow: SalesWindow) {
     const event = await this.eventsService.getById(eventId);
 

@@ -1,23 +1,16 @@
-import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { BatchesService } from '../batches/batches.service';
 import { isUniqueConstraintViolation } from '../database/prisma-errors';
 import { PrismaService } from '../database/prisma.service';
+import { CancellationCodeService } from './cancellation-code.service';
 import { MAX_TICKETS_PER_BUYER, type CreateOrderInput, type OrderResponse } from './order.schema';
 import { OrdersRepository, type OrderWithTickets } from './orders.repository';
-
-function toOrderResponse(order: OrderWithTickets): OrderResponse {
-  return {
-    id: order.id,
-    batchId: order.batchId,
-    buyerName: order.buyerName,
-    buyerEmail: order.buyerEmail,
-    quantity: order.quantity,
-    unitPriceInCents: order.unitPriceInCents,
-    totalInCents: order.totalInCents,
-    tickets: order.tickets.map((ticket) => ({ id: ticket.id })),
-    createdAt: order.createdAt.toISOString(),
-  };
-}
 
 function isSameRequest(order: OrderWithTickets, eventId: string, input: CreateOrderInput) {
   return (
@@ -38,6 +31,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly batchesService: BatchesService,
     private readonly ordersRepository: OrdersRepository,
+    private readonly cancellationCodeService: CancellationCodeService,
   ) {}
 
   async purchase(
@@ -52,7 +46,7 @@ export class OrdersService {
     }
 
     try {
-      return toOrderResponse(await this.createOrder(eventId, idempotencyKey, input));
+      return this.toOrderResponse(await this.createOrder(eventId, idempotencyKey, input));
     } catch (error) {
       const concurrentOrder = lostRaceToSameKey(error)
         ? await this.findPreviousOrder(eventId, idempotencyKey, input)
@@ -64,6 +58,60 @@ export class OrdersService {
 
       throw error;
     }
+  }
+
+  async cancel(orderId: string, cancellationCode: string): Promise<OrderResponse> {
+    if (!this.cancellationCodeService.matches(orderId, cancellationCode)) {
+      throw new ForbiddenException('Invalid cancellation code');
+    }
+
+    return this.prisma.$transaction(async (transaction) => {
+      const cancelledOrder = await this.ordersRepository.cancelIfConfirmedBeforeEvent(
+        transaction,
+        orderId,
+      );
+
+      if (cancelledOrder) {
+        const { batchId, eventId, buyerEmail, quantity } = cancelledOrder;
+
+        await this.batchesService.returnTickets(transaction, batchId, quantity);
+        await this.ordersRepository.subtractFromBuyerCount(
+          transaction,
+          eventId,
+          buyerEmail,
+          quantity,
+        );
+      }
+
+      const order = await this.ordersRepository.findById(transaction, orderId);
+
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
+
+      if (order.status !== 'cancelled') {
+        throw new ConflictException('Event has already started');
+      }
+
+      return this.toOrderResponse(order);
+    });
+  }
+
+  private toOrderResponse(order: OrderWithTickets): OrderResponse {
+    return {
+      id: order.id,
+      batchId: order.batchId,
+      buyerName: order.buyerName,
+      buyerEmail: order.buyerEmail,
+      quantity: order.quantity,
+      unitPriceInCents: order.unitPriceInCents,
+      totalInCents: order.totalInCents,
+      tickets: order.tickets.map((ticket) => ({ id: ticket.id })),
+      status: order.status,
+      cancellationCode: this.cancellationCodeService.generate(order.id),
+      createdAt: order.createdAt.toISOString(),
+      cancelledAt: order.cancelledAt?.toISOString() ?? null,
+    };
   }
 
   private async findPreviousOrder(
@@ -83,7 +131,7 @@ export class OrdersService {
       );
     }
 
-    return toOrderResponse(order);
+    return this.toOrderResponse(order);
   }
 
   private createOrder(

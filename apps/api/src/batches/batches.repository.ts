@@ -66,6 +66,17 @@ export class BatchesRepository {
     return reservedBatch ?? null;
   }
 
+  async incrementAvailable(
+    transaction: Prisma.TransactionClient,
+    id: string,
+    quantity: number,
+  ): Promise<void> {
+    await transaction.batch.update({
+      where: { id },
+      data: { available: { increment: quantity } },
+    });
+  }
+
   async hasBatchOnSale(transaction: Prisma.TransactionClient, eventId: string): Promise<boolean> {
     const now = new Date();
     const batchesOnSale = await transaction.batch.count({

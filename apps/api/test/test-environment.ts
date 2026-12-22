@@ -5,4 +5,5 @@ export const testEnvironment = {
   NODE_ENV: 'test',
   DATABASE_URL: process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL,
   ADMIN_API_KEY: 'test-admin-key-with-at-least-32-characters',
+  CANCELLATION_CODE_SECRET: 'test-cancellation-secret-with-at-least-32-characters',
 };

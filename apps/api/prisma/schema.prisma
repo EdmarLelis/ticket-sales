@@ -40,17 +40,26 @@ model Batch {
   @@map("batches")
 }
 
+enum OrderStatus {
+  confirmed
+  cancelled
+
+  @@map("order_status")
+}
+
 model Order {
-  id               String   @id @default(uuid(7)) @db.Uuid
-  batchId          String   @map("batch_id") @db.Uuid
-  idempotencyKey   String   @unique @map("idempotency_key") @db.Uuid
-  buyerName        String   @map("buyer_name")
-  buyerEmail       String   @map("buyer_email")
+  id               String      @id @default(uuid(7)) @db.Uuid
+  batchId          String      @map("batch_id") @db.Uuid
+  idempotencyKey   String      @unique @map("idempotency_key") @db.Uuid
+  buyerName        String      @map("buyer_name")
+  buyerEmail       String      @map("buyer_email")
   quantity         Int
-  unitPriceInCents Int      @map("unit_price_in_cents")
-  totalInCents     Int      @map("total_in_cents")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  batch            Batch    @relation(fields: [batchId], references: [id])
+  unitPriceInCents Int         @map("unit_price_in_cents")
+  totalInCents     Int         @map("total_in_cents")
+  status           OrderStatus @default(confirmed)
+  cancelledAt      DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  batch            Batch       @relation(fields: [batchId], references: [id])
   tickets          Ticket[]
 
   @@index([batchId])

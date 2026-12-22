@@ -104,7 +104,10 @@ describe('Orders (e2e)', () => {
         unitPriceInCents: 15000,
         totalInCents: 30000,
         tickets: [{ id: expect.any(String) }, { id: expect.any(String) }],
+        status: 'confirmed',
+        cancellationCode: expect.any(String),
         createdAt: expect.any(String),
+        cancelledAt: null,
       });
       await expect(availableTickets(batch.id)).resolves.toBe(98);
       await expect(prisma.ticket.count({ where: { orderId: response.body.id } })).resolves.toBe(2);

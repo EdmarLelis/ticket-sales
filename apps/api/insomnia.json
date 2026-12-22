@@ -34,7 +34,10 @@
         "order_id": "",
         "turnover_event_id": "",
         "first_batch_id": "",
-        "second_batch_id": ""
+        "second_batch_id": "",
+        "cancellation_event_id": "",
+        "cancellation_order_id": "",
+        "cancellation_code": ""
       },
       "color": "#2e8b57",
       "isPrivate": false,
@@ -54,7 +57,10 @@
         "order_id": "",
         "turnover_event_id": "",
         "first_batch_id": "",
-        "second_batch_id": ""
+        "second_batch_id": "",
+        "cancellation_event_id": "",
+        "cancellation_order_id": "",
+        "cancellation_code": ""
       },
       "color": "#c0392b",
       "isPrivate": false,
@@ -718,6 +724,185 @@
       "preRequestScript": "if (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);",
       "afterResponseScript": "insomnia.test('responds 409 with not enough tickets', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n  insomnia.expect(insomnia.response.json().message).to.eql('Not enough tickets available');\n});",
       "metaSortKey": 6
+    },
+    {
+      "_id": "fld_cancellation",
+      "_type": "request_group",
+      "parentId": "wrk_ticket_sales",
+      "name": "Cancellation",
+      "metaSortKey": 6
+    },
+    {
+      "_id": "req_cancellation_create_event",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Create cancellation event",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Cancellation Fest\",\n  \"venue\": \"Arena Lagoa\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}",
+      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('cancellation_event_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_cancellation_create_batch",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Create batch with two tickets",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.cancellation_event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"First batch\",\n  \"priceInCents\": 10000,\n  \"quantity\": 2,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('cancellation_event_id')) {\n  throw new Error('Run \"Create cancellation event\" first to fill cancellation_event_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_cancellation_purchase",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Purchase two tickets to cancel",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.cancellation_event_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_event_id')) {\n  throw new Error('Run \"Create cancellation event\" first to fill cancellation_event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);",
+      "afterResponseScript": "insomnia.test('responds 201 with a confirmed order and its cancellation code', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.status).to.eql('confirmed');\n  insomnia.expect(order.cancellationCode).to.be.a('string');\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('cancellation_order_id', insomnia.response.json().id);\n  insomnia.environment.set('cancellation_code', insomnia.response.json().cancellationCode);\n}",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_cancellation_without_code",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Cancel without the code",
+      "method": "POST",
+      "url": "{{ _.base_url }}/orders/{{ _.cancellation_order_id }}/cancellation",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_order_id')) {\n  throw new Error('Run \"Purchase two tickets to cancel\" first to fill cancellation_order_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 400 pointing cancellationCode', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  insomnia.expect(insomnia.response.json().issues[0].path).to.eql('cancellationCode');\n});",
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_cancellation_wrong_code",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Cancel with a wrong code",
+      "method": "POST",
+      "url": "{{ _.base_url }}/orders/{{ _.cancellation_order_id }}/cancellation",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"cancellationCode\": \"wrong-code\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_order_id')) {\n  throw new Error('Run \"Purchase two tickets to cancel\" first to fill cancellation_order_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 403', () => {\n  insomnia.expect(insomnia.response.code).to.eql(403);\n});",
+      "metaSortKey": 5
+    },
+    {
+      "_id": "req_cancellation_cancel",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Cancel with the right code",
+      "method": "POST",
+      "url": "{{ _.base_url }}/orders/{{ _.cancellation_order_id }}/cancellation",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"cancellationCode\": \"{{ _.cancellation_code }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_order_id')) {\n  throw new Error('Run \"Purchase two tickets to cancel\" first to fill cancellation_order_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 200 with the cancelled order', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  const order = insomnia.response.json();\n  insomnia.expect(order.status).to.eql('cancelled');\n  insomnia.expect(order.cancelledAt).to.be.a('string');\n});",
+      "metaSortKey": 6
+    },
+    {
+      "_id": "req_cancellation_cancel_again",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Cancel again",
+      "method": "POST",
+      "url": "{{ _.base_url }}/orders/{{ _.cancellation_order_id }}/cancellation",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"cancellationCode\": \"{{ _.cancellation_code }}\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_order_id')) {\n  throw new Error('Run \"Purchase two tickets to cancel\" first to fill cancellation_order_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 200 with the same cancelled order', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  const order = insomnia.response.json();\n  insomnia.expect(order.status).to.eql('cancelled');\n  insomnia.expect(order.cancelledAt).to.be.a('string');\n});",
+      "metaSortKey": 7
+    },
+    {
+      "_id": "req_cancellation_check_batch",
+      "_type": "request",
+      "parentId": "fld_cancellation",
+      "name": "Check that the tickets came back once",
+      "method": "GET",
+      "url": "{{ _.base_url }}/events/{{ _.cancellation_event_id }}/batches",
+      "body": {},
+      "headers": [],
+      "preRequestScript": "if (!insomnia.environment.get('cancellation_event_id')) {\n  throw new Error('Run \"Create cancellation event\" first to fill cancellation_event_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 200 with two tickets available again', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json()[0].available).to.eql(2);\n});",
+      "metaSortKey": 8
     }
   ]
 }
