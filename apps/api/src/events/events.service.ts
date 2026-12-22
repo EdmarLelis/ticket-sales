@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Event } from '../generated/prisma/client';
+import type { Event, Prisma } from '../generated/prisma/client';
 import type { CreateEventInput, EventResponse, UpdateEventInput } from './event.schema';
 import { EventsRepository } from './events.repository';
 
@@ -25,8 +25,8 @@ export class EventsService {
     return events.map(toEventResponse);
   }
 
-  async getById(id: string): Promise<EventResponse> {
-    const event = await this.eventsRepository.findById(id);
+  async getById(id: string, transaction?: Prisma.TransactionClient): Promise<EventResponse> {
+    const event = await this.eventsRepository.findById(id, transaction);
 
     if (!event) {
       throw new NotFoundException('Event not found');

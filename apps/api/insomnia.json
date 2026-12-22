@@ -30,9 +30,11 @@
         "admin_key": "",
         "event_id": "",
         "batch_id": "",
-        "last_ticket_batch_id": "",
         "idempotency_key": "",
-        "order_id": ""
+        "order_id": "",
+        "turnover_event_id": "",
+        "first_batch_id": "",
+        "second_batch_id": ""
       },
       "color": "#2e8b57",
       "isPrivate": false,
@@ -48,9 +50,11 @@
         "admin_key": "",
         "event_id": "",
         "batch_id": "",
-        "last_ticket_batch_id": "",
         "idempotency_key": "",
-        "order_id": ""
+        "order_id": "",
+        "turnover_event_id": "",
+        "first_batch_id": "",
+        "second_batch_id": ""
       },
       "color": "#c0392b",
       "isPrivate": false,
@@ -393,7 +397,7 @@
       "parentId": "fld_orders",
       "name": "Purchase tickets",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
@@ -408,9 +412,9 @@
           "value": "{{ _.idempotency_key }}"
         }
       ],
-      "afterResponseScript": "insomnia.test('responds 201 with 2 tickets and the total from the batch price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.tickets.length).to.eql(2);\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('order_id', insomnia.response.json().id);\n}",
+      "afterResponseScript": "insomnia.test('responds 201 with 2 tickets and the total from the batch price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.tickets.length).to.eql(2);\n  insomnia.expect(order.batchId).to.eql(insomnia.environment.get('batch_id'));\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('order_id', insomnia.response.json().id);\n}",
       "metaSortKey": 1,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}\n\nif (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_fake_total",
@@ -418,7 +422,7 @@
       "parentId": "fld_orders",
       "name": "Purchase tickets sending a fake total",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"joao@example.com\",\n  \"quantity\": 2,\n  \"unitPriceInCents\": 1,\n  \"totalInCents\": 1\n}"
@@ -435,7 +439,7 @@
       ],
       "afterResponseScript": "insomnia.test('responds 201 ignoring the total sent', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.totalInCents).to.eql(order.unitPriceInCents * 2);\n});",
       "metaSortKey": 5,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_invalid",
@@ -443,7 +447,7 @@
       "parentId": "fld_orders",
       "name": "Purchase tickets with invalid quantity",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 5\n}"
@@ -460,15 +464,15 @@
       ],
       "afterResponseScript": "insomnia.test('responds 400 pointing quantity', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('quantity');\n});",
       "metaSortKey": 6,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
       "_id": "req_orders_purchase_missing_batch",
       "_type": "request",
       "parentId": "fld_orders",
-      "name": "Purchase tickets from a batch that does not exist",
+      "name": "Purchase for an event that does not exist",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/0193f5a0-0000-7000-8000-000000000000/orders",
+      "url": "{{ _.base_url }}/events/0193f5a0-0000-7000-8000-000000000000/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
@@ -488,87 +492,12 @@
       "preRequestScript": "insomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
     },
     {
-      "_id": "req_orders_create_last_ticket_batch",
-      "_type": "request",
-      "parentId": "fld_orders",
-      "name": "Create a batch with one ticket",
-      "method": "POST",
-      "url": "{{ _.base_url }}/events/{{ _.event_id }}/batches",
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"name\": \"Last ticket batch\",\n  \"priceInCents\": 20000,\n  \"quantity\": 1,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
-      },
-      "headers": [
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        },
-        {
-          "name": "X-Admin-Key",
-          "value": "{{ _.admin_key }}"
-        }
-      ],
-      "afterResponseScript": "insomnia.test('responds 201 with 1 ticket available', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().available).to.eql(1);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('last_ticket_batch_id', insomnia.response.json().id);\n}",
-      "metaSortKey": 8,
-      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}"
-    },
-    {
-      "_id": "req_orders_purchase_last_ticket",
-      "_type": "request",
-      "parentId": "fld_orders",
-      "name": "Purchase the last ticket",
-      "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.last_ticket_batch_id }}/orders",
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"ana@example.com\",\n  \"quantity\": 1\n}"
-      },
-      "headers": [
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        },
-        {
-          "name": "Idempotency-Key",
-          "value": "{{ _.idempotency_key }}"
-        }
-      ],
-      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});",
-      "metaSortKey": 9,
-      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
-    },
-    {
-      "_id": "req_orders_purchase_sold_out",
-      "_type": "request",
-      "parentId": "fld_orders",
-      "name": "Purchase from a sold out batch",
-      "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.last_ticket_batch_id }}/orders",
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"bia@example.com\",\n  \"quantity\": 1\n}"
-      },
-      "headers": [
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        },
-        {
-          "name": "Idempotency-Key",
-          "value": "{{ _.idempotency_key }}"
-        }
-      ],
-      "afterResponseScript": "insomnia.test('responds 409 with not enough tickets', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n  insomnia.expect(insomnia.response.json().message).to.eql('Not enough tickets available');\n});",
-      "metaSortKey": 10,
-      "preRequestScript": "if (!insomnia.environment.get('last_ticket_batch_id')) {\n  throw new Error('Run \"Create a batch with one ticket\" first to fill last_ticket_batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
-    },
-    {
       "_id": "req_orders_purchase_same_key",
       "_type": "request",
       "parentId": "fld_orders",
       "name": "Purchase again with the same key",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
@@ -583,7 +512,7 @@
           "value": "{{ _.idempotency_key }}"
         }
       ],
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\nif (!insomnia.environment.get('order_id')) {\n  throw new Error('Run \"Purchase tickets\" first to fill order_id');\n}",
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}\n\nif (!insomnia.environment.get('order_id')) {\n  throw new Error('Run \"Purchase tickets\" first to fill order_id');\n}",
       "afterResponseScript": "insomnia.test('responds 201 with the same order', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().id).to.eql(insomnia.environment.get('order_id'));\n});",
       "metaSortKey": 2
     },
@@ -593,7 +522,7 @@
       "parentId": "fld_orders",
       "name": "Purchase without Idempotency-Key",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 2\n}"
@@ -604,7 +533,7 @@
           "value": "application/json"
         }
       ],
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}",
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}",
       "afterResponseScript": "insomnia.test('responds 400 pointing Idempotency-Key', () => {\n  insomnia.expect(insomnia.response.code).to.eql(400);\n  const paths = insomnia.response.json().issues.map((issue) => issue.path);\n  insomnia.expect(paths).to.include('Idempotency-Key');\n});",
       "metaSortKey": 4
     },
@@ -614,7 +543,7 @@
       "parentId": "fld_orders",
       "name": "Purchase over the buyer limit",
       "method": "POST",
-      "url": "{{ _.base_url }}/batches/{{ _.batch_id }}/orders",
+      "url": "{{ _.base_url }}/events/{{ _.event_id }}/orders",
       "body": {
         "mimeType": "application/json",
         "text": "{\n  \"buyerName\": \"Maria Silva\",\n  \"buyerEmail\": \"maria@example.com\",\n  \"quantity\": 3\n}"
@@ -631,7 +560,164 @@
       ],
       "afterResponseScript": "insomnia.test('responds 409 because Maria already has 2 tickets in the event', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n  insomnia.expect(insomnia.response.json().message).to.eql('Ticket limit per buyer reached for this event');\n});",
       "metaSortKey": 3,
-      "preRequestScript": "if (!insomnia.environment.get('batch_id')) {\n  throw new Error('Run \"Create batch\" first to fill batch_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+      "preRequestScript": "if (!insomnia.environment.get('event_id')) {\n  throw new Error('Run \"Create event\" first to fill event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);"
+    },
+    {
+      "_id": "fld_turnover",
+      "_type": "request_group",
+      "parentId": "wrk_ticket_sales",
+      "name": "Batch turnover",
+      "metaSortKey": 5
+    },
+    {
+      "_id": "req_turnover_create_event",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Create turnover event",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Turnover Fest\",\n  \"venue\": \"Arena Lagoa\",\n  \"startsAt\": \"2027-12-10T21:00:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}",
+      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('turnover_event_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_turnover_create_first_batch",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Create first batch with one ticket",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.turnover_event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"First batch\",\n  \"priceInCents\": 10000,\n  \"quantity\": 1,\n  \"salesStartAt\": \"2026-12-01T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('first_batch_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_turnover_create_second_batch",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Create second batch with three tickets",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.turnover_event_id }}/batches",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Second batch\",\n  \"priceInCents\": 15000,\n  \"quantity\": 3,\n  \"salesStartAt\": \"2026-12-02T00:00:00-03:00\",\n  \"salesEndAt\": \"2027-12-01T23:59:00-03:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "X-Admin-Key",
+          "value": "{{ _.admin_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('admin_key')) {\n  throw new Error('Fill admin_key in the environment with ADMIN_API_KEY from apps/api/.env');\n}\n\nif (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}",
+      "afterResponseScript": "insomnia.test('responds 201', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n});\n\nif (insomnia.response.code === 201) {\n  insomnia.environment.set('second_batch_id', insomnia.response.json().id);\n}",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_turnover_purchase_first",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Purchase the last ticket of the first batch",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.turnover_event_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Turnover Buyer\",\n  \"buyerEmail\": \"ana@example.com\",\n  \"quantity\": 1\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);",
+      "afterResponseScript": "insomnia.test('responds 201 from the first batch', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  insomnia.expect(insomnia.response.json().batchId).to.eql(insomnia.environment.get('first_batch_id'));\n});",
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_turnover_purchase_second",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Purchase after the first batch sold out",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.turnover_event_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Turnover Buyer\",\n  \"buyerEmail\": \"bia@example.com\",\n  \"quantity\": 3\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);",
+      "afterResponseScript": "insomnia.test('responds 201 from the second batch with its price', () => {\n  insomnia.expect(insomnia.response.code).to.eql(201);\n  const order = insomnia.response.json();\n  insomnia.expect(order.batchId).to.eql(insomnia.environment.get('second_batch_id'));\n  insomnia.expect(order.unitPriceInCents).to.eql(15000);\n});",
+      "metaSortKey": 5
+    },
+    {
+      "_id": "req_turnover_purchase_sold_out",
+      "_type": "request",
+      "parentId": "fld_turnover",
+      "name": "Purchase from a sold out event",
+      "method": "POST",
+      "url": "{{ _.base_url }}/events/{{ _.turnover_event_id }}/orders",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"buyerName\": \"Turnover Buyer\",\n  \"buyerEmail\": \"caio@example.com\",\n  \"quantity\": 1\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{{ _.idempotency_key }}"
+        }
+      ],
+      "preRequestScript": "if (!insomnia.environment.get('turnover_event_id')) {\n  throw new Error('Run \"Create turnover event\" first to fill turnover_event_id');\n}\n\ninsomnia.environment.set(\n  'idempotency_key',\n  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {\n    const random = Math.floor(Math.random() * 16);\n    return (character === 'x' ? random : (random % 4) + 8).toString(16);\n  }),\n);",
+      "afterResponseScript": "insomnia.test('responds 409 with not enough tickets', () => {\n  insomnia.expect(insomnia.response.code).to.eql(409);\n  insomnia.expect(insomnia.response.json().message).to.eql('Not enough tickets available');\n});",
+      "metaSortKey": 6
     }
   ]
 }

@@ -17,8 +17,8 @@ export class EventsRepository {
     return this.prisma.event.findMany({ orderBy: { startsAt: 'asc' } });
   }
 
-  findById(id: string): Promise<Event | null> {
-    return this.prisma.event.findUnique({ where: { id } });
+  findById(id: string, client: Prisma.TransactionClient = this.prisma): Promise<Event | null> {
+    return client.event.findUnique({ where: { id } });
   }
 
   async update(id: string, input: UpdateEventInput): Promise<Event | null> {

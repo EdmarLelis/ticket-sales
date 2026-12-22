@@ -18,8 +18,8 @@ import { BatchesRepository } from './batches.repository';
 const DUPLICATE_NAME_MESSAGE = 'The event already has a batch with this name';
 
 interface TicketReservation {
+  batchId: string;
   unitPriceInCents: number;
-  eventId: string;
 }
 
 interface SalesWindow {
@@ -104,29 +104,23 @@ export class BatchesService {
 
   async reserveTickets(
     transaction: Prisma.TransactionClient,
-    batchId: string,
+    eventId: string,
     quantity: number,
   ): Promise<TicketReservation> {
-    const reservedBatch = await this.batchesRepository.decrementAvailableIfOnSale(
+    const reservedBatch = await this.batchesRepository.reserveFromFirstBatchOnSale(
       transaction,
-      batchId,
+      eventId,
       quantity,
     );
 
     if (reservedBatch) {
-      return { unitPriceInCents: reservedBatch.priceInCents, eventId: reservedBatch.eventId };
+      return { batchId: reservedBatch.id, unitPriceInCents: reservedBatch.priceInCents };
     }
 
-    const batch = await this.batchesRepository.findById(batchId, transaction);
+    await this.eventsService.getById(eventId, transaction);
 
-    if (!batch) {
-      throw new NotFoundException('Batch not found');
-    }
-
-    const now = new Date();
-
-    if (now < batch.salesStartAt || now >= batch.salesEndAt) {
-      throw new ConflictException('Batch is not on sale');
+    if (!(await this.batchesRepository.hasBatchOnSale(transaction, eventId))) {
+      throw new ConflictException('No batch on sale for this event');
     }
 
     throw new ConflictException('Not enough tickets available');

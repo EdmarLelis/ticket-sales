@@ -19,9 +19,9 @@ function toOrderResponse(order: OrderWithTickets): OrderResponse {
   };
 }
 
-function isSameRequest(order: OrderWithTickets, batchId: string, input: CreateOrderInput) {
+function isSameRequest(order: OrderWithTickets, eventId: string, input: CreateOrderInput) {
   return (
-    order.batchId === batchId &&
+    order.batch.eventId === eventId &&
     order.buyerName === input.buyerName &&
     order.buyerEmail === input.buyerEmail &&
     order.quantity === input.quantity
@@ -41,21 +41,21 @@ export class OrdersService {
   ) {}
 
   async purchase(
-    batchId: string,
+    eventId: string,
     idempotencyKey: string,
     input: CreateOrderInput,
   ): Promise<OrderResponse> {
-    const previousOrder = await this.findPreviousOrder(batchId, idempotencyKey, input);
+    const previousOrder = await this.findPreviousOrder(eventId, idempotencyKey, input);
 
     if (previousOrder) {
       return previousOrder;
     }
 
     try {
-      return toOrderResponse(await this.createOrder(batchId, idempotencyKey, input));
+      return toOrderResponse(await this.createOrder(eventId, idempotencyKey, input));
     } catch (error) {
       const concurrentOrder = lostRaceToSameKey(error)
-        ? await this.findPreviousOrder(batchId, idempotencyKey, input)
+        ? await this.findPreviousOrder(eventId, idempotencyKey, input)
         : null;
 
       if (concurrentOrder) {
@@ -67,7 +67,7 @@ export class OrdersService {
   }
 
   private async findPreviousOrder(
-    batchId: string,
+    eventId: string,
     idempotencyKey: string,
     input: CreateOrderInput,
   ): Promise<OrderResponse | null> {
@@ -77,7 +77,7 @@ export class OrdersService {
       return null;
     }
 
-    if (!isSameRequest(order, batchId, input)) {
+    if (!isSameRequest(order, eventId, input)) {
       throw new UnprocessableEntityException(
         'Idempotency-Key was already used with a different request',
       );
@@ -87,14 +87,14 @@ export class OrdersService {
   }
 
   private createOrder(
-    batchId: string,
+    eventId: string,
     idempotencyKey: string,
     input: CreateOrderInput,
   ): Promise<OrderWithTickets> {
     return this.prisma.$transaction(async (transaction) => {
-      const { unitPriceInCents, eventId } = await this.batchesService.reserveTickets(
+      const { batchId, unitPriceInCents } = await this.batchesService.reserveTickets(
         transaction,
-        batchId,
+        eventId,
         input.quantity,
       );
 

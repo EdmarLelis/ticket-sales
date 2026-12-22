@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import type { Order, Prisma, Ticket } from '../generated/prisma/client';
+import type { Batch, Order, Prisma, Ticket } from '../generated/prisma/client';
 
 export type NewOrder = Omit<Order, 'id' | 'createdAt'>;
-export type OrderWithTickets = Order & { tickets: Pick<Ticket, 'id'>[] };
+export type OrderWithTickets = Order & {
+  tickets: Pick<Ticket, 'id'>[];
+  batch: Pick<Batch, 'eventId'>;
+};
 
-const includeTicketIds = {
+const includeTicketsAndEvent = {
   tickets: { select: { id: true }, orderBy: { id: 'asc' } },
+  batch: { select: { eventId: true } },
 } satisfies Prisma.OrderInclude;
 
 @Injectable()
@@ -22,7 +26,7 @@ export class OrdersRepository {
         ...order,
         tickets: { create: Array.from({ length: order.quantity }, () => ({})) },
       },
-      include: includeTicketIds,
+      include: includeTicketsAndEvent,
     });
   }
 
@@ -47,7 +51,7 @@ export class OrdersRepository {
   findByIdempotencyKey(idempotencyKey: string): Promise<OrderWithTickets | null> {
     return this.prisma.order.findUnique({
       where: { idempotencyKey },
-      include: includeTicketIds,
+      include: includeTicketsAndEvent,
     });
   }
 }

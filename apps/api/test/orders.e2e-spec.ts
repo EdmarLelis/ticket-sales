@@ -13,6 +13,7 @@ const CONCURRENT_PURCHASES = 50;
 const CONCURRENT_RETRIES = 10;
 const CONCURRENT_BUYER_PURCHASES = 10;
 const BUYER_LIMIT = 4;
+const CONCURRENT_TURNOVER_PURCHASES = 8;
 
 function validOrder(overrides: object = {}) {
   return {
@@ -64,12 +65,12 @@ describe('Orders (e2e)', () => {
   }
 
   function purchase(
-    batchId: string,
+    eventId: string,
     body: object = validOrder(),
     idempotencyKey: string = randomUUID(),
   ) {
     return request(app.getHttpServer())
-      .post(`/api/batches/${batchId}/orders`)
+      .post(`/api/events/${eventId}/orders`)
       .set(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
       .send(body);
   }
@@ -85,12 +86,12 @@ describe('Orders (e2e)', () => {
     await expect(prisma.ticket.count()).resolves.toBe(0);
   }
 
-  describe('POST /api/batches/:batchId/orders', () => {
+  describe('POST /api/events/:eventId/orders', () => {
     it('creates the order with its tickets and the server total, and takes them from the batch', async () => {
       const batch = await createBatch();
 
       const response = await purchase(
-        batch.id,
+        batch.eventId,
         validOrder({ buyerEmail: 'Maria@Example.com' }),
       ).expect(201);
 
@@ -113,7 +114,7 @@ describe('Orders (e2e)', () => {
       const batch = await createBatch();
 
       const response = await purchase(
-        batch.id,
+        batch.eventId,
         validOrder({ priceInCents: 1, unitPriceInCents: 1, totalInCents: 1 }),
       ).expect(201);
 
@@ -125,7 +126,7 @@ describe('Orders (e2e)', () => {
 
       const responses = await Promise.all(
         Array.from({ length: CONCURRENT_PURCHASES }, () =>
-          purchase(batch.id, validOrder({ quantity: 1 })),
+          purchase(batch.eventId, validOrder({ quantity: 1 })),
         ),
       );
 
@@ -149,7 +150,7 @@ describe('Orders (e2e)', () => {
       );
 
       try {
-        await purchase(batch.id).expect(500);
+        await purchase(batch.eventId).expect(500);
       } finally {
         await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS fail_order_insert ON orders');
         await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS fail_order_insert');
@@ -161,7 +162,7 @@ describe('Orders (e2e)', () => {
     it('answers 409 and changes nothing when the batch does not have enough tickets', async () => {
       const batch = await createBatch({ quantity: 1, available: 1 });
 
-      const response = await purchase(batch.id, validOrder({ quantity: 2 })).expect(409);
+      const response = await purchase(batch.eventId, validOrder({ quantity: 2 })).expect(409);
 
       expect(response.body.message).toBe('Not enough tickets available');
       await expectNothingSold(batch.id, 1);
@@ -170,9 +171,9 @@ describe('Orders (e2e)', () => {
     it('answers 409 when the batch sales have not started', async () => {
       const batch = await createBatch({ salesStartAt: new Date(daysFromNow(1)) });
 
-      const response = await purchase(batch.id).expect(409);
+      const response = await purchase(batch.eventId).expect(409);
 
-      expect(response.body.message).toBe('Batch is not on sale');
+      expect(response.body.message).toBe('No batch on sale for this event');
       await expectNothingSold(batch.id, 100);
     });
 
@@ -182,9 +183,9 @@ describe('Orders (e2e)', () => {
         salesEndAt: new Date(daysFromNow(-1)),
       });
 
-      const response = await purchase(batch.id).expect(409);
+      const response = await purchase(batch.eventId).expect(409);
 
-      expect(response.body.message).toBe('Batch is not on sale');
+      expect(response.body.message).toBe('No batch on sale for this event');
       await expectNothingSold(batch.id, 100);
     });
 
@@ -193,7 +194,7 @@ describe('Orders (e2e)', () => {
       async (quantity) => {
         const batch = await createBatch();
 
-        const response = await purchase(batch.id, validOrder({ quantity })).expect(400);
+        const response = await purchase(batch.eventId, validOrder({ quantity })).expect(400);
 
         expect(response.body.issues).toEqual([{ path: 'quantity', message: expect.any(String) }]);
         await expectNothingSold(batch.id, 100);
@@ -203,24 +204,26 @@ describe('Orders (e2e)', () => {
     it('answers 400 pointing to buyerEmail when the email is invalid', async () => {
       const batch = await createBatch();
 
-      const response = await purchase(batch.id, validOrder({ buyerEmail: 'maria' })).expect(400);
+      const response = await purchase(batch.eventId, validOrder({ buyerEmail: 'maria' })).expect(
+        400,
+      );
 
       expect(response.body.issues).toEqual([{ path: 'buyerEmail', message: expect.any(String) }]);
       await expectNothingSold(batch.id, 100);
     });
 
-    it('answers 404 when the batch does not exist', async () => {
+    it('answers 404 when the event does not exist', async () => {
       await purchase(MISSING_ID).expect(404);
     });
   });
 
-  describe('POST /api/batches/:batchId/orders with Idempotency-Key', () => {
+  describe('POST /api/events/:eventId/orders with Idempotency-Key', () => {
     it('returns the same order and takes the tickets once when the key is sent twice', async () => {
       const batch = await createBatch();
       const idempotencyKey = randomUUID();
 
-      const first = await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
-      const second = await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
+      const first = await purchase(batch.eventId, validOrder(), idempotencyKey).expect(201);
+      const second = await purchase(batch.eventId, validOrder(), idempotencyKey).expect(201);
 
       expect(second.body).toEqual(first.body);
       await expect(availableTickets(batch.id)).resolves.toBe(98);
@@ -239,7 +242,7 @@ describe('Orders (e2e)', () => {
 
         const responses = await Promise.all(
           Array.from({ length: CONCURRENT_RETRIES }, () =>
-            purchase(batch.id, validOrder(), idempotencyKey),
+            purchase(batch.eventId, validOrder(), idempotencyKey),
           ),
         );
 
@@ -256,8 +259,8 @@ describe('Orders (e2e)', () => {
     it('creates a new order for each different key', async () => {
       const batch = await createBatch();
 
-      const first = await purchase(batch.id).expect(201);
-      const second = await purchase(batch.id).expect(201);
+      const first = await purchase(batch.eventId).expect(201);
+      const second = await purchase(batch.eventId).expect(201);
 
       expect(second.body.id).not.toBe(first.body.id);
       await expect(availableTickets(batch.id)).resolves.toBe(96);
@@ -266,11 +269,13 @@ describe('Orders (e2e)', () => {
     it('answers 422 and changes nothing when the key is reused with another quantity', async () => {
       const batch = await createBatch();
       const idempotencyKey = randomUUID();
-      await purchase(batch.id, validOrder(), idempotencyKey).expect(201);
+      await purchase(batch.eventId, validOrder(), idempotencyKey).expect(201);
 
-      const response = await purchase(batch.id, validOrder({ quantity: 3 }), idempotencyKey).expect(
-        422,
-      );
+      const response = await purchase(
+        batch.eventId,
+        validOrder({ quantity: 3 }),
+        idempotencyKey,
+      ).expect(422);
 
       expect(response.body.message).toBe(
         'Idempotency-Key was already used with a different request',
@@ -283,7 +288,7 @@ describe('Orders (e2e)', () => {
       const batch = await createBatch();
 
       const response = await request(app.getHttpServer())
-        .post(`/api/batches/${batch.id}/orders`)
+        .post(`/api/events/${batch.eventId}/orders`)
         .send(validOrder())
         .expect(400);
 
@@ -296,15 +301,15 @@ describe('Orders (e2e)', () => {
     it('answers 400 when the key is not a UUID', async () => {
       const batch = await createBatch();
 
-      await purchase(batch.id, validOrder(), 'not-a-uuid').expect(400);
+      await purchase(batch.eventId, validOrder(), 'not-a-uuid').expect(400);
 
       await expectNothingSold(batch.id, 100);
     });
   });
 
-  describe('POST /api/batches/:batchId/orders buyer limit per event', () => {
-    function purchaseAs(batchId: string, buyerEmail: string, quantity: number) {
-      return purchase(batchId, validOrder({ buyerEmail, quantity }));
+  describe('POST /api/events/:eventId/orders buyer limit per event', () => {
+    function purchaseAs(eventId: string, buyerEmail: string, quantity: number) {
+      return purchase(eventId, validOrder({ buyerEmail, quantity }));
     }
 
     async function purchasedBy(eventId: string, buyerEmail: string): Promise<number | undefined> {
@@ -317,9 +322,9 @@ describe('Orders (e2e)', () => {
     it('confirms separate orders of the same email up to 4 tickets in the event', async () => {
       const batch = await createBatch();
 
-      await purchaseAs(batch.id, 'maria@example.com', 2).expect(201);
-      await purchaseAs(batch.id, 'maria@example.com', 1).expect(201);
-      await purchaseAs(batch.id, 'maria@example.com', 1).expect(201);
+      await purchaseAs(batch.eventId, 'maria@example.com', 2).expect(201);
+      await purchaseAs(batch.eventId, 'maria@example.com', 1).expect(201);
+      await purchaseAs(batch.eventId, 'maria@example.com', 1).expect(201);
 
       await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(BUYER_LIMIT);
       await expect(availableTickets(batch.id)).resolves.toBe(96);
@@ -327,9 +332,9 @@ describe('Orders (e2e)', () => {
 
     it('answers 409 and changes nothing when the email would pass 4 tickets in the event', async () => {
       const batch = await createBatch();
-      await purchaseAs(batch.id, 'maria@example.com', 3).expect(201);
+      await purchaseAs(batch.eventId, 'maria@example.com', 3).expect(201);
 
-      const response = await purchaseAs(batch.id, 'maria@example.com', 2).expect(409);
+      const response = await purchaseAs(batch.eventId, 'maria@example.com', 2).expect(409);
 
       expect(response.body.message).toBe('Ticket limit per buyer reached for this event');
       await expect(availableTickets(batch.id)).resolves.toBe(97);
@@ -339,20 +344,20 @@ describe('Orders (e2e)', () => {
     });
 
     it('refuses a purchase in another batch of the same event once the email reached the limit', async () => {
-      const firstBatch = await createBatch();
+      const firstBatch = await createBatch({ quantity: 4, available: 4 });
       const secondBatch = await createBatch({ name: 'Second batch' }, firstBatch.eventId);
-      await purchaseAs(firstBatch.id, 'maria@example.com', 4).expect(201);
+      await purchaseAs(firstBatch.eventId, 'maria@example.com', 4).expect(201);
 
-      await purchaseAs(secondBatch.id, 'maria@example.com', 1).expect(409);
+      await purchaseAs(secondBatch.eventId, 'maria@example.com', 1).expect(409);
 
       await expect(availableTickets(secondBatch.id)).resolves.toBe(100);
     });
 
     it('counts emails that differ only in letter case as the same buyer', async () => {
       const batch = await createBatch();
-      await purchaseAs(batch.id, 'Maria@Example.com', 3).expect(201);
+      await purchaseAs(batch.eventId, 'Maria@Example.com', 3).expect(201);
 
-      await purchaseAs(batch.id, 'maria@example.com', 2).expect(409);
+      await purchaseAs(batch.eventId, 'maria@example.com', 2).expect(409);
 
       await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(3);
     });
@@ -360,16 +365,16 @@ describe('Orders (e2e)', () => {
     it('keeps a separate limit for the same email in another event', async () => {
       const firstEventBatch = await createBatch();
       const secondEventBatch = await createBatch();
-      await purchaseAs(firstEventBatch.id, 'maria@example.com', 4).expect(201);
+      await purchaseAs(firstEventBatch.eventId, 'maria@example.com', 4).expect(201);
 
-      await purchaseAs(secondEventBatch.id, 'maria@example.com', 4).expect(201);
+      await purchaseAs(secondEventBatch.eventId, 'maria@example.com', 4).expect(201);
     });
 
     it('keeps a separate limit for each email in the same event', async () => {
       const batch = await createBatch();
-      await purchaseAs(batch.id, 'maria@example.com', 4).expect(201);
+      await purchaseAs(batch.eventId, 'maria@example.com', 4).expect(201);
 
-      await purchaseAs(batch.id, 'joao@example.com', 4).expect(201);
+      await purchaseAs(batch.eventId, 'joao@example.com', 4).expect(201);
 
       await expect(availableTickets(batch.id)).resolves.toBe(92);
     });
@@ -379,7 +384,7 @@ describe('Orders (e2e)', () => {
 
       const responses = await Promise.all(
         Array.from({ length: CONCURRENT_BUYER_PURCHASES }, () =>
-          purchaseAs(batch.id, 'maria@example.com', 1),
+          purchaseAs(batch.eventId, 'maria@example.com', 1),
         ),
       );
 
@@ -391,6 +396,115 @@ describe('Orders (e2e)', () => {
       await expect(availableTickets(batch.id)).resolves.toBe(100 - BUYER_LIMIT);
       await expect(prisma.ticket.count()).resolves.toBe(BUYER_LIMIT);
       await expect(purchasedBy(batch.eventId, 'maria@example.com')).resolves.toBe(BUYER_LIMIT);
+    });
+  });
+
+  describe('POST /api/events/:eventId/orders batch turnover', () => {
+    async function createTwoBatches(firstOverrides: object = {}, secondOverrides: object = {}) {
+      const firstBatch = await createBatch({
+        salesStartAt: new Date(daysFromNow(-2)),
+        ...firstOverrides,
+      });
+      const secondBatch = await createBatch(
+        { name: 'Second batch', priceInCents: 20000, ...secondOverrides },
+        firstBatch.eventId,
+      );
+      return { eventId: firstBatch.eventId, firstBatch, secondBatch };
+    }
+
+    it('sells from the first batch while it has tickets, even with the second on sale', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches();
+
+      const response = await purchase(eventId).expect(201);
+
+      expect(response.body).toMatchObject({ batchId: firstBatch.id, unitPriceInCents: 15000 });
+      await expect(availableTickets(firstBatch.id)).resolves.toBe(98);
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(100);
+    });
+
+    it('sells from the second batch with its price once the first sells out', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches({
+        quantity: 2,
+        available: 2,
+      });
+      await purchase(eventId, validOrder({ buyerEmail: 'maria@example.com' })).expect(201);
+
+      const response = await purchase(
+        eventId,
+        validOrder({ buyerEmail: 'joao@example.com', quantity: 1 }),
+      ).expect(201);
+
+      expect(response.body).toMatchObject({ batchId: secondBatch.id, unitPriceInCents: 20000 });
+      await expect(availableTickets(firstBatch.id)).resolves.toBe(0);
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(99);
+    });
+
+    it('sends an order bigger than the first batch leftover to the second batch', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches({
+        quantity: 1,
+        available: 1,
+      });
+
+      const response = await purchase(eventId, validOrder({ quantity: 2 })).expect(201);
+
+      expect(response.body.batchId).toBe(secondBatch.id);
+      await expect(availableTickets(firstBatch.id)).resolves.toBe(1);
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(98);
+    });
+
+    it('skips the first batch when it is outside the sales window', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches({
+        salesStartAt: new Date(daysFromNow(-10)),
+        salesEndAt: new Date(daysFromNow(-1)),
+      });
+
+      const response = await purchase(eventId).expect(201);
+
+      expect(response.body.batchId).toBe(secondBatch.id);
+      await expect(availableTickets(firstBatch.id)).resolves.toBe(100);
+    });
+
+    it('sells out the first batch before the second when 8 purchases arrive at the same time', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches(
+        { quantity: 5, available: 5 },
+        { quantity: 5, available: 5 },
+      );
+
+      const responses = await Promise.all(
+        Array.from({ length: CONCURRENT_TURNOVER_PURCHASES }, (_, index) =>
+          purchase(eventId, validOrder({ buyerEmail: `buyer${index}@example.com`, quantity: 1 })),
+        ),
+      );
+
+      expect(responses.map((response) => response.status)).toEqual(
+        Array(CONCURRENT_TURNOVER_PURCHASES).fill(201),
+      );
+      await expect(availableTickets(firstBatch.id)).resolves.toBe(0);
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(2);
+    });
+
+    it('answers 409 and changes nothing when no batch on sale has the quantity', async () => {
+      const { eventId, firstBatch, secondBatch } = await createTwoBatches(
+        { quantity: 1, available: 1 },
+        { quantity: 1, available: 1 },
+      );
+
+      const response = await purchase(eventId, validOrder({ quantity: 2 })).expect(409);
+
+      expect(response.body.message).toBe('Not enough tickets available');
+      await expectNothingSold(firstBatch.id, 1);
+      await expect(availableTickets(secondBatch.id)).resolves.toBe(1);
+    });
+
+    it('answers 409 when no batch of the event is on sale', async () => {
+      const { eventId } = await createTwoBatches(
+        { salesStartAt: new Date(daysFromNow(1)) },
+        { salesStartAt: new Date(daysFromNow(2)) },
+      );
+
+      const response = await purchase(eventId).expect(409);
+
+      expect(response.body.message).toBe('No batch on sale for this event');
     });
   });
 });
