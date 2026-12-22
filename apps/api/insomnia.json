@@ -86,6 +86,18 @@
       "metaSortKey": 1
     },
     {
+      "_id": "req_docs_get",
+      "_type": "request",
+      "parentId": "fld_health",
+      "name": "Get API documentation",
+      "method": "GET",
+      "url": "{{ _.base_url }}/docs-json",
+      "body": {},
+      "headers": [],
+      "afterResponseScript": "insomnia.test('responds 200 with the OpenAPI document', () => {\n  insomnia.expect(insomnia.response.code).to.eql(200);\n  insomnia.expect(insomnia.response.json().info.title).to.eql('Ticket Sales API');\n});",
+      "metaSortKey": 2
+    },
+    {
       "_id": "fld_events",
       "_type": "request_group",
       "parentId": "wrk_ticket_sales",

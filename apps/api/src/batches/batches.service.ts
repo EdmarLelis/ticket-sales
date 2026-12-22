@@ -15,7 +15,7 @@ import {
 } from './batch.schema';
 import { BatchesRepository } from './batches.repository';
 
-const DUPLICATE_NAME_MESSAGE = 'The event already has a batch with this name';
+export const DUPLICATE_NAME_MESSAGE = 'The event already has a batch with this name';
 
 interface TicketReservation {
   batchId: string;
