@@ -44,6 +44,29 @@
       "metaSortKey": 1
     },
     {
+      "_id": "env_docker",
+      "_type": "environment",
+      "parentId": "env_base",
+      "name": "Docker (local)",
+      "data": {
+        "base_url": "http://localhost:8080/api",
+        "admin_key": "",
+        "event_id": "",
+        "batch_id": "",
+        "idempotency_key": "",
+        "order_id": "",
+        "turnover_event_id": "",
+        "first_batch_id": "",
+        "second_batch_id": "",
+        "cancellation_event_id": "",
+        "cancellation_order_id": "",
+        "cancellation_code": ""
+      },
+      "color": "#2980b9",
+      "isPrivate": false,
+      "metaSortKey": 2
+    },
+    {
       "_id": "env_production",
       "_type": "environment",
       "parentId": "env_base",
@@ -64,7 +87,7 @@
       },
       "color": "#c0392b",
       "isPrivate": false,
-      "metaSortKey": 2
+      "metaSortKey": 3
     },
     {
       "_id": "fld_health",

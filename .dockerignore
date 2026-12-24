@@ -1,0 +1,10 @@
+.git
+.github
+.vscode
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+apps/api/src/generated
