@@ -18,6 +18,8 @@
     "vite": "8.4.5"
   },
   "dependencies": {
+    "@fontsource/archivo": "5.3.1",
+    "@fontsource/archivo-narrow": "5.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
